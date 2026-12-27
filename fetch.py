@@ -1,7 +1,18 @@
-import json, os
+import json, os, time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from garmin_personal_api import GarminPersonalApiClient, PersonalApiAuthenticator
+
+def call(fn, *args, **kwargs):
+    # Garmin allows about 100 requests in a short window; wait, then continue.
+    for attempt in range(4):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:
+            if "HTTP 429" not in str(e) or attempt == 3:
+                raise
+            print("Garmin limit reached, waiting a minute")
+            time.sleep(65)
 
 def walk(x, day=None):
     if isinstance(x, dict):
@@ -30,23 +41,23 @@ sleep, hrv, rhr, stress = {}, {}, {}, {}
 with GarminPersonalApiClient(token.access_token) as g:
     for i in range(0, len(days), 28):
         a, b = days[i], days[min(i + 27, len(days) - 1)]
-        summary = g.get_daily_summaries(a, b)
+        summary = call(g.get_daily_summaries, a, b)
         rhr.update(series(summary, "restingHeartRate"))
         stress.update(series(summary, "averageStressLevel"))
-        daily_stress = g.get_daily_stress(a, b)
+        daily_stress = call(g.get_daily_stress, a, b)
         stress.update(series(daily_stress, "overallStressLevel"))
-        hrv.update(series(g.get_daily_hrv_summaries(a, b), "lastNightAvg"))
+        hrv.update(series(call(g.get_daily_hrv_summaries, a, b), "lastNightAvg"))
     for d in days:
-        s = series(g.get_daily_sleep(d), "sleepTimeSeconds")
+        s = series(call(g.get_daily_sleep, d), "sleepTimeSeconds")
         if s:
             sleep[d.isoformat()] = max(s.values()) / 3600
     heart = {}
     for d in days:
-        heart = g.get_daily_heart_rate(d)
+        heart = call(g.get_daily_heart_rate, d)
         r = series(heart, "restingHeartRate")
         if r:
             rhr[d.isoformat()] = max(r.values())
-    found = g.search_activities(start_date=start, end_date=today, limit=200)
+    found = call(g.search_activities, start_date=start, end_date=today, limit=200)
 
 runs = [o for _, o in walk(found)
         if "running" in str((o.get("activityType") or {}) if isinstance(o.get("activityType"), dict) else "")]
