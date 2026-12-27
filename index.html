@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ihsan’s training log</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efe9;--ink:#12261d;--soft:#53695d;--line:#c3d1c6;--leaf:#2c6e50;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c16;--ink:#e6efe8;--soft:#9db3a5;--line:#294034;--leaf:#7cc4a0;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:32px 20px}
+h1{font-size:2.4rem;line-height:1.05;margin:0 0 4px}
+p{color:var(--soft);margin:0}
+#bars{display:flex;gap:8px;align-items:flex-end;height:220px;margin:32px 0 8px;border-bottom:2px solid var(--line)}
+#bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:.8rem}
+#bars i{display:block;background:var(--leaf);border-radius:40px 40px 0 0}
+dl{margin:32px 0}
+dl div{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}
+dd{margin:0;font-size:1.8rem;font-weight:700}
+</style></head><body><main>
+<h1>Steady steps</h1><p id="note"></p>
+<div id="bars"></div><p>Kilometres run each week, last 8 weeks</p>
+<dl id="stats"></dl><p>Weekly averages from Garmin.</p>
+</main><script>
+const sample={weeks:[8,11,9,12,13,7,14,10].map(km=>({km,runs:2,sleep:6.2,hrv:55,rhr:56,stress:30}))};
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
+function draw(data,real){
+  note.textContent=real?"Updated "+data.updated:"Example numbers, not real data yet";
+  const max=Math.max(1,...data.weeks.map(w=>w.km));
+  bars.replaceChildren(...data.weeks.map(w=>{const d=el("div"),b=el("i");b.style.height=w.km/max*85+"%";d.append(el("span",w.km),b);return d}));
+  const last=data.weeks.at(-1);
+  stats.replaceChildren(...[["Runs this week","runs",""],["Sleep a night","sleep"," h"],["Heart rate variability","hrv"," ms"],["Resting heart rate","rhr"," bpm"],["Stress","stress",""]].map(([label,k,unit])=>{
+    const row=el("div");row.append(el("dt",label),el("dd",last[k]==null?"No data":last[k]+unit));return row}));
+}
+fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>draw(d,true)).catch(()=>draw(sample,false));
+</script></body></html>
