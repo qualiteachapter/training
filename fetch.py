@@ -33,11 +33,19 @@ with GarminPersonalApiClient(token.access_token) as g:
         summary = g.get_daily_summaries(a, b)
         rhr.update(series(summary, "restingHeartRate"))
         stress.update(series(summary, "averageStressLevel"))
+        daily_stress = g.get_daily_stress(a, b)
+        stress.update(series(daily_stress, "overallStressLevel"))
         hrv.update(series(g.get_daily_hrv_summaries(a, b), "lastNightAvg"))
     for d in days:
         s = series(g.get_daily_sleep(d), "sleepTimeSeconds")
         if s:
             sleep[d.isoformat()] = max(s.values()) / 3600
+    heart = {}
+    for d in days:
+        heart = g.get_daily_heart_rate(d)
+        r = series(heart, "restingHeartRate")
+        if r:
+            rhr[d.isoformat()] = max(r.values())
     found = g.search_activities(start_date=start, end_date=today, limit=200)
 
 runs = [o for _, o in walk(found)
@@ -54,6 +62,13 @@ for n in range(8):
 # Logs of a public repo are public: print names only, never values.
 for name, v in [("sleep", sleep), ("hrv", hrv), ("resting HR", rhr), ("stress", stress), ("runs", runs)]:
     print(name, "ok" if v else "EMPTY")
+# If something is still missing, list the field names Garmin sent (names only).
+def names(x):
+    return sorted({k for _, o in walk(x) for k in o if k.isidentifier()})
+if not rhr:
+    print("heart fields:", names(heart))
+if not stress:
+    print("stress fields:", names(daily_stress))
 if not (sleep or hrv or rhr or stress or runs):
     raise SystemExit("No data read; keeping the last published page.")
 with open("data.json", "w") as f:
